@@ -2,7 +2,7 @@
 /**
  * Build-time self-test (run by the Dockerfile; a failure fails the image build).
  *
- *   1. Legality: the fixture teams pass Reg M-C; a "Past" item is rejected.
+ *   1. Legality: the fixture teams pass Reg M-D; a "Past" item is rejected.
  *   2. Robustness: every policy, both formats, zero sim errors.
  *   3. Determinism: identical seeds give identical results.
  *   4. Policy ladder: heuristic beats random and greedy.
@@ -51,9 +51,9 @@ async function main() {
       const v = await api.handle(pool, 'validate', { format: fmt, teams: TEAMS.map((p, i) => ({ id: i, paste: p })) });
       assert(v.ok && v.teams.every(t => t.valid), `fixtures should be legal in ${fmt}: ${JSON.stringify(v)}`);
     }
-    const specs = TEAMS[0].replace('Kingambit @ Chople Berry', 'Kingambit @ Choice Band');
+    const specs = TEAMS[0].replace('Kingambit @ Chople Berry', 'Kingambit @ Heavy-Duty Boots');
     const bad = await api.handle(pool, 'validate', { format: 'vgc', teams: [{ id: 'x', paste: specs }] });
-    assert(!bad.teams[0].valid, 'Choice Band is a Past item in Champions and must be rejected');
+    assert(!bad.teams[0].valid, 'Heavy-Duty Boots is a Past item in Champions and must be rejected');
     ok('legality');
 
     // 2. robustness across policies and formats
@@ -100,7 +100,7 @@ async function main() {
       assert(r && r.ok === false && typeof r.error === 'string', `${label}: expected a clean error, got ${JSON.stringify(r).slice(0, 200)}`);
     }
     const illegalOpp = await api.handle(pool, 'simulate', { format: 'vgc', team: TEAMS[0], games_per_opponent: 2,
-      opponents: [...opponents, { id: 'bad', paste: TEAMS[1].replace(/@ [^\r\n]+/, '@ Choice Band') }] });
+      opponents: [...opponents, { id: 'bad', paste: TEAMS[1].replace(/@ [^\r\n]+/, '@ Heavy-Duty Boots') }] });
     assert(illegalOpp.ok && illegalOpp.opponents_dropped.some(d => d.id === 'bad'), 'an illegal opponent is dropped and reported');
     ok('bad input');
 

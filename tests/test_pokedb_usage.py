@@ -70,6 +70,16 @@ def test_season_falls_back_only_within_a_regulation():
     assert pu._pick_season(new_reg, old_reg) is new_reg
 
 
+def test_ladder_waits_for_the_roster_regulation():
+    seasons = {"9": "M-D", "8": "M-C", "7": "M-C", "6": "M-C", "5": "M-B"}
+    # pokedb opened M-D, the roster is still M-C: read M-C's last season
+    assert pu._roster_season(seasons, 9, "M-C") == 8
+    # roster caught up, or regulation unknown: the newest season is fine
+    assert pu._roster_season(seasons, 9, "M-D") is None
+    assert pu._roster_season(seasons, 9, None) is None
+    assert pu._roster_season({"9": "M-D"}, 9, "M-C") is None
+
+
 def test_usage_comes_from_the_ladder(db):
     src = db.meta("usage", {}).get("sources", {})
     assert set(src) == {"singles", "doubles"}
@@ -96,3 +106,91 @@ def test_no_mega_stone_usage_is_dropped(db):
     assert not skipped.get("skipped_unknown_held_item"), skipped
     dragonite = db.usage_rows("dragonite", "singles", "held_item")
     assert any(r["name"] == "Dragoninite" for r in dragonite)
+
+
+def test_regulation_code_from_title():
+    from champions_mcp.formats import regulation_code
+    assert regulation_code("Regulation Set M-C") == "M-C"
+    assert regulation_code("Regulation Set M-D") == "M-D"
+    assert regulation_code("Current") is None
+    assert regulation_code(None) is None
+
+
+class _DictCache:
+    """In-memory stand-in for the pull cache."""
+
+    def __init__(self):
+        self.data = {}
+
+    async def get(self, key):
+        return self.data.get(key)
+
+    async def set(self, key, value, ttl=None):
+        self.data[key] = value
+
+
+def test_pokemon_pages_refetch_when_pokedb_updates(monkeypatch):
+    import asyncio
+
+    from champions_mcp.config import Settings
+    client = pu.PokedbUsageClient(Settings.load(), _DictCache())
+    fetched = []
+
+    async def page(path):
+        fetched.append(path)
+        return _PAGES["show"]
+
+    monkeypatch.setattr(client, "_page", page)
+
+    async def go():
+        try:
+            await client.pokemon(9, 0, 445, 0, "2026/12/2 23:43")
+            await client.pokemon(9, 0, 445, 0, "2026/12/2 23:43")  # same day: cached
+            await client.pokemon(9, 0, 445, 0, "2026/12/3 23:43")  # new day: refetched
+        finally:
+            await client.aclose()
+
+    asyncio.run(go())
+    assert len(fetched) == 2
+
+
+def test_pokechamp_cache_is_scoped_to_the_regulation(monkeypatch):
+    import asyncio
+
+    from champions_mcp.config import Settings
+    from champions_mcp.pull import pokechamp_source as ps
+    cache = _DictCache()
+    fetched = []
+
+    async def run(current):
+        client = ps.PokechampClient(Settings.load(), cache)
+
+        class _Resp:
+            def __init__(self, body):
+                self._body = body
+
+            def raise_for_status(self):
+                pass
+
+            def json(self):
+                return self._body
+
+        async def http_get(path):
+            fetched.append(path)
+            return _Resp({"path": path})
+
+        monkeypatch.setattr(client._http, "get", http_get)
+        monkeypatch.setattr(ps.nuxt_payload, "decode", lambda raw: {"data": {"rows": [
+            {"title": current, "startDate": current, "endDate": None}]}})
+        try:
+            await client.regulations()
+            return await client.filter_index()
+        finally:
+            await client.aclose()
+
+    asyncio.run(run("Regulation Set M-C"))
+    asyncio.run(run("Regulation Set M-C"))   # same regulation: roster cached
+    asyncio.run(run("Regulation Set M-D"))   # new regulation: roster refetched
+    roster = [p for p in fetched if p.endswith("pokemon-filter-index.json")]
+    assert len(roster) == 2
+    assert len([p for p in fetched if "regulations" in p]) == 3  # always fresh

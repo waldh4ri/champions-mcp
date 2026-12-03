@@ -104,7 +104,7 @@ def test_a_string_that_is_not_a_team_is_refused(sim):
 
 
 def test_errors_name_the_format_that_was_used(sim):
-    out = sim._finish({"ok": False, "error": "team is not legal in gen9championsvgc2026regmc"}, [], format="vgc")
+    out = sim._finish({"ok": False, "error": "team is not legal in gen9championsvgc2026regmd"}, [], format="vgc")
     assert out["format"] == "vgc" and "format='bss'" in out["error"]
 
 
@@ -184,7 +184,7 @@ def test_vs_meta_end_to_end(sim):
     lo, hi = r["win_rate_ci95"]
     assert 0 <= lo <= r["win_rate"] <= hi <= 1
     assert len(r["members"]) == 6 and r["worst_matchups"][0]["source"]
-    assert r["format_id"] == "gen9championsvgc2026regmc"
+    assert r["format_id"] == "gen9championsvgc2026regmd"
 
 
 @needs_image
@@ -208,7 +208,7 @@ def test_compare_reports_paired_delta(sim):
 
 @needs_image
 def test_illegal_team_returns_problems(sim):
-    bad = dict(GARCHOMP, item="Choice Band")  # a "Past" item in Champions
+    bad = dict(GARCHOMP, item="Heavy-Duty Boots")  # a "Past" item in Champions
     team = [bad] + [dict(GARCHOMP, species=s, item="") for s in
                     ("Kingambit", "Sneasler", "Whimsicott", "Incineroar", "Gholdengo")]
     r = asyncio.run(sim.matchup(team, _team(sim, 0), "vgc", 2, "heuristic", None, 1))
@@ -236,7 +236,7 @@ def test_bss_vs_meta_plays_real_report_teams(sim, db):
         pytest.skip("no team-report corpus in this database")
     r = asyncio.run(sim.vs_meta(_team(sim, 0, "bss"), "bss", 6, 4, "heuristic", None, 1))
     assert "error" not in r, r
-    assert r["games"] == 24 and r["errors"] == 0 and r["format_id"] == "gen9championsbssregmc"
+    assert r["games"] == 24 and r["errors"] == 0 and r["format_id"] == "gen9championsbssregmd"
     assert any("published team reports" in a for a in r.get("assumptions", []))
     assert all(len(m["species"]) for m in r["members"])
     assert all(0 <= m["brought_pct"] <= 1 for m in r["members"])

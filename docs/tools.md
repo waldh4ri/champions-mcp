@@ -197,9 +197,10 @@ Item category, effect text and Mega-Stone flag.
 
 The full Champions item pool, grouped by category with effect text; call
 this before assigning items rather than reaching for an item remembered from
-another game. Champions' pool is much smaller: Choice Scarf is the only
-Choice item, and there is no Assault Vest, Heavy-Duty Boots, Covert Cloak or
-Safety Goggles. **If an item is not in this list, it does not exist here.**
+another game. Champions' pool is much smaller and changes with each
+regulation: Choice Band, Choice Specs and Assault Vest only arrived with
+Reg M-D, and there is still no Heavy-Duty Boots, Covert Cloak or Safety
+Goggles. **If an item is not in this list, it does not exist here.**
 Mega Stones (around half of the ~166-item pool) are hidden by default.
 
 | Parameter | Type | Default | Description |
@@ -766,7 +767,7 @@ when a number surprises you instead of re-deriving the formula.
 
 Real battles on Pokémon Showdown's simulator (its `champions` mod, pinned
 commit): Stat Points, Megas and Z-Megas, the 20 PP cap, no Tera, the Champions
-abilities, and the Reg M-C VGC / BSS rules and validator. An AI plays both
+abilities, and the Reg M-D VGC / BSS rules and validator. An AI plays both
 sides; hundreds of games take a few seconds on the `champions-sim` sidecar
 (`CHAMPIONS_MCP_SIM_HTTP`, or a one-shot `docker run` of the
 `champions-sim` image), which uses every CPU core it is allowed.
@@ -777,8 +778,9 @@ moves, stat_points}`, as for `validate_team`), Showdown paste text, or an oppone
 replay the exact opponent. A missing spread, nature or ability in member-list
 input is filled with the species' most common one
 and listed under `assumptions`. Every team is checked with the simulator's
-own Reg M-C validator first; an illegal one returns `problems`. (Choice Specs,
-Choice Band and Assault Vest are "Past" items in Champions and are rejected.)
+own Reg M-D validator first; an illegal one returns `problems`. (Items such
+as Heavy-Duty Boots and Covert Cloak are "Past" items in Champions and are
+rejected.)
 
 **Opponents** for `simulate_vs_meta` / `compare_team_variants` are real
 teams:

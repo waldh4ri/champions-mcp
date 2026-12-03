@@ -21,6 +21,7 @@ Run order:
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from collections.abc import Iterator
@@ -32,6 +33,7 @@ from .. import log as logmod
 from ..cache import Cache, stats_since, stats_snapshot
 from ..config import Settings
 from ..db import Db
+from ..formats import regulation_code
 from ..normalize import slugify
 from . import builds as builds_mod
 from . import pokedb_usage
@@ -77,6 +79,7 @@ SHOWDOWN_OVERRIDES: dict[str, str] = {
     "castform-snowy": "Castform-Snowy",
     "castform-sunny": "Castform-Sunny",
     "fan-rotom": "Rotom-Fan",
+    "greninja-battle-bond": "Greninja-Bond",
     "floette": "Floette-Eternal",
     "frost-rotom": "Rotom-Frost",
     "heat-rotom": "Rotom-Heat",
@@ -200,12 +203,14 @@ async def parse_pokechamp(
     Returns:
         Diagnostics: row counts written and any skip reasons encountered.
     """
+    # first: it scopes the cache of everything else to the current regulation
+    regulations = await client.regulations()
     filter_index, listing, moves_listing, moves_options, abilities_listing, \
-        abilities_options, items_listing, regulations = await client.gather([
+        abilities_options, items_listing = await client.gather([
             client.filter_index(), client.pokemon_listing(),
             client.moves_listing(), client.moves_options(),
             client.abilities_listing(), client.abilities_options(),
-            client.items_listing(), client.regulations(),
+            client.items_listing(),
         ])
 
     move_by_id: dict[int, dict[str, Any]] = {}
@@ -519,6 +524,14 @@ async def build(db: Db, settings: Settings, *, with_builds: bool = True) -> dict
     items_listing = parsed.pop("_items_listing")
     ability_by_id = parsed.pop("_ability_by_id")
     regulations = parsed.pop("_regulations")
+    current_reg = next((r for r in regulations if r.get("endDate") is None), None)
+    # set before the stages that read it: ladder usage and the corpus follow
+    # the roster's regulation
+    db.set_meta("season", current_reg["title"] if current_reg else "Current")
+    db.set_meta("data_version", (current_reg or {}).get("startDate", ""))
+    ended = [r for r in regulations if r.get("endDate") and regulation_code(r.get("title"))]
+    previous_reg = max(ended, key=lambda r: r.get("startDate") or "", default=None)
+    db.set_meta("previous_regulation", regulation_code((previous_reg or {}).get("title")))
     for e in mega_entries:
         non_mega_siblings = [
             s for s in by_no[e["no"]] if not (s["formName"] or "").startswith("Mega")
@@ -535,7 +548,8 @@ async def build(db: Db, settings: Settings, *, with_builds: bool = True) -> dict
     # after the Megas: stones pokedb numbers differently resolve through them
     with _stage(3, "ladder usage", source=settings.pokedb_base) as out:
         usage_stats = await pokedb_usage.ingest_usage(
-            db, settings, roster=parsed.pop("_roster_keys"), refs=parsed.pop("_usage_refs"))
+            db, settings, roster=parsed.pop("_roster_keys"), refs=parsed.pop("_usage_refs"),
+            regulation=regulation_code((current_reg or {}).get("title")))
         out.update({k: v for k, v in usage_stats.items() if k != "sources"})
     db.set_meta("usage", usage_stats)
 
@@ -558,9 +572,6 @@ async def build(db: Db, settings: Settings, *, with_builds: bool = True) -> dict
         log.info("[6/7] observed-team corpus skipped (--skip-builds / CHAMPIONS_MCP_BUILDS_SKIP=1)")
         log.info("[7/7] team reports skipped (--skip-builds)")
 
-    current_reg = next((r for r in regulations if r.get("endDate") is None), None)
-    db.set_meta("season", current_reg["title"] if current_reg else "Current")
-    db.set_meta("data_version", (current_reg or {}).get("startDate", ""))
     db.set_meta("generated_at", datetime.now(timezone.utc).isoformat())
     from ..db import DATA_FORMAT
     db.set_meta("data_format", DATA_FORMAT)
@@ -589,9 +600,54 @@ async def ingest_corpus(db: Db, settings: Settings) -> dict[str, int]:
     clients), so the container runs it in the background on a first start
     (``champions-mcp-pull --corpus-only``) while the server already serves.
 
+    By default the corpus is the roster's own regulation. In a new
+    regulation's first days, before its tournaments and reports exist, that
+    leaves too few teams to simulate against (fewer than
+    ``MIN_CORPUS_TEAMS`` in a format), so the previous regulation's teams are
+    added too: their recency weight already ranks them below the new
+    regulation's, the simulator's validator still drops any a newer ruleset
+    made illegal, and each next pull drops them again once the new
+    regulation has enough. An explicit ``CHAMPIONS_MCP_BUILDS_REGULATIONS``
+    is used as given.
+
     Returns:
         The observed-build stats (also written to the `meta` table).
     """
+    if settings.builds_regulations:
+        return await _ingest_corpus(db, settings)
+    current = regulation_code(db.meta("season"))
+    if not current:
+        return await _ingest_corpus(db, settings)
+    stats = await _ingest_corpus(db, dataclasses.replace(settings, builds_regulations=(current,)))
+    previous = db.meta("previous_regulation")
+    thin = {fmt: n for fmt in ("doubles", "singles")
+            if (n := _corpus_teams(db, fmt, current)) < MIN_CORPUS_TEAMS}
+    if previous and previous != current and thin:
+        log.warning("new regulation has too few observed teams yet; adding the previous "
+                    "regulation's", regulation=current, previous=previous,
+                    teams=thin, minimum=MIN_CORPUS_TEAMS)
+        stats = await _ingest_corpus(
+            db, dataclasses.replace(settings, builds_regulations=(current, previous)))
+    return stats
+
+
+# Below this many teams in a format (the simulator's default opponent pool is
+# 30) a regulation's corpus is topped up with the previous regulation's.
+MIN_CORPUS_TEAMS = 30
+
+
+def _corpus_teams(db: Db, fmt: str, regulation: str) -> int:
+    """Distinct observed + report teams of one format and regulation."""
+    return db.query_one(
+        "SELECT (SELECT COUNT(DISTINCT team_hash) FROM build_teams "
+        "        WHERE format=? AND regulation=?) + "
+        "       (SELECT COUNT(*) FROM full_teams WHERE format=? AND regulation=? "
+        "        AND team_id NOT IN (SELECT team_id FROM build_teams)) AS n",
+        (fmt, regulation, fmt, regulation))["n"]
+
+
+async def _ingest_corpus(db: Db, settings: Settings) -> dict[str, int]:
+    """Stages 6-7 for ``settings.builds_regulations``."""
     with _stage(6, "observed-team corpus", regulations=settings.builds_regulations,
                 limitless_key="set" if settings.limitless_key else "none") as out:
         stats = await builds_mod.ingest_builds(db, settings)

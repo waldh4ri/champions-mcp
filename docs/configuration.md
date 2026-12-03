@@ -55,13 +55,13 @@ cache and report cache on persistent storage if you want to reuse downloads.
 | `CHAMPIONS_MCP_USER_AGENT` | Project user agent | Pull request identification header. |
 | `CHAMPIONS_MCP_LIMITLESS_BASE` | `https://play.limitlesstcg.com/api` | Tournament teamlist API. |
 | `CHAMPIONS_MCP_LIMITLESS_KEY` | Unset | Optional API key; raises the rate limit, not required for access. |
-| `CHAMPIONS_MCP_BUILDS_REGULATIONS` | `M-C` | Comma-separated regulations to ingest. |
+| `CHAMPIONS_MCP_BUILDS_REGULATIONS` | The roster's current regulation | Comma-separated regulations to ingest. |
 | `CHAMPIONS_MCP_BUILDS_MAX_EVENTS` | `150` | Maximum tournaments per regulation. |
 | `CHAMPIONS_MCP_BUILDS_MIN_PLAYERS` | `16` | Skip smaller events. |
 | `CHAMPIONS_MCP_BUILDS_HALF_LIFE_DAYS` | `21` | Recency half-life for observation weights. |
 | `CHAMPIONS_MCP_BUILDS_SKIP` | `0` | Container entrypoint: `1` passes `--skip-builds` to the pull. |
 | `CHAMPIONS_MCP_REPORTS_SKIP` | `0` | `1` skips BSS report scraping while retaining the other observed-team sources. |
-| `CHAMPIONS_MCP_POKEDB_SEASON_REGS` | Built-in map | Override season-to-regulation mapping, e.g. `1:M-A,2:M-A,3:M-A,4:M-B,5:M-B,6:M-C,7:M-C,8:M-C`. |
+| `CHAMPIONS_MCP_POKEDB_SEASON_REGS` | Built-in map | Override season-to-regulation mapping, e.g. `1:M-A,2:M-A,3:M-A,4:M-B,5:M-B,6:M-C,7:M-C,8:M-C,9:M-D`. |
 
 `CHAMPIONS_MCP_PULL`, `CHAMPIONS_MCP_MAX_DATA_AGE_DAYS`, and
 `CHAMPIONS_MCP_BUILDS_SKIP` are startup-script controls, not switches read by the

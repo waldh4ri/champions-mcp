@@ -8,11 +8,21 @@ built from (see DB ``meta.season``); these are the immutable format rules
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 _FORMATS_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "formats.json"
+
+_REG_CODE_RE = re.compile(r"\b([A-Z]-[A-Z])\s*$")
+
+
+def regulation_code(title: str | None) -> str | None:
+    """``"Regulation Set M-C"`` -> ``"M-C"`` (None when there is no code)."""
+    m = _REG_CODE_RE.search(title or "")
+    return m.group(1) if m else None
+
 
 # Accept a range of aliases the model might pass.
 _ALIASES = {

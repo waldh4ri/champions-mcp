@@ -50,6 +50,9 @@ Run `champions-mcp-pull` (or `python -m champions_mcp.pull`):
    items, abilities, natures, exact SP spreads, teammates and usage ranking,
    matched to the roster by game IDs. In an early season with fewer than 100
    ranked entries, the preceding season can be used if its regulation matches.
+   The ladder follows the roster's regulation: on a rollover day, when pokedb
+   has opened the new regulation's season but pokechamp.gg still lists the old
+   roster, the old regulation's last season is read until the roster updates.
 4. **PokeAPI enrichment:** store the type chart and localized species names.
 5. **Historical sets:** ingest Showdown's published Smogon sets across generations
    and tiers, separated into singles/doubles. Legality is checked at read time.
@@ -63,6 +66,12 @@ Run `champions-mcp-pull` (or `python -m champions_mcp.pull`):
 8. **Metadata and checks:** record the data format, generation time, regulation
    and counts. Validate minimum roster/usage counts before replacing the served
    database.
+
+Steps 6–7 read the roster's own regulation by default. While a new regulation
+has fewer than 30 observed teams in a format (its first days), the previous
+regulation's teams are added as well; they rank below the new regulation's by
+recency, simulations note when they play one, and a later pull drops them once
+the new regulation has enough.
 
 `--skip-builds` omits steps 6–7, **not** the historical-set fallback. To keep the
 ordinary observed sources but omit report scraping alone, set
@@ -96,7 +105,7 @@ bring-three opponents with an explicit note. Those inferred or cross-format
 opponents are not evidence of an actual complete BSS set.
 
 The upstream data mirror can advance independently of the simulator, whose
-Showdown commit and formats are pinned to Reg M-C. A new regulation may need an
+Showdown commit and formats are pinned to Reg M-D. A new regulation may need an
 engine update as well as a data pull. Simulation rates measure the AI policy's
 performance, not human ladder odds.
 

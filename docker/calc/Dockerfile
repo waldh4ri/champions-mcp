@@ -12,12 +12,17 @@ WORKDIR /repo
 RUN apk add --no-cache git \
  && git clone --depth=1 https://github.com/smogon/damage-calc .
 WORKDIR /repo/calc
+# Champions mechanics lack the damage effect of items newer regulations made
+# legal (Choice Band/Specs, Assault Vest); patch the source before compiling.
+COPY docker/calc/patch-champions-src.js /patch-champions-src.js
+RUN node /patch-champions-src.js /repo/calc/src/mechanics/champions.ts
 # --ignore-scripts: skip the browser bundler; we only need `tsc`.
 RUN npm ci --ignore-scripts && npx tsc -p .
-# Patch M-B species and Mega forms into the Champions gen-0 dataset.
-# smogon/damage-calc may lag regulation updates; this is the local fix until upstream merges.
-COPY docker/calc/patch-champions-mb.js /patch-champions-mb.js
-RUN node /patch-champions-mb.js /repo/calc/dist/data/species.js
+# Patch each regulation's species, Mega forms and held items into the
+# Champions gen-0 dataset. smogon/damage-calc may lag regulation updates; this
+# is the local fix until upstream merges (entries it already has are kept).
+COPY docker/calc/patch-champions.js /patch-champions.js
+RUN node /patch-champions.js /repo/calc/dist
 # Record which damage-calc commit was built (logged at startup, served on /health).
 RUN git -C /repo rev-parse --short HEAD > /repo/calc/dist/.commit
 

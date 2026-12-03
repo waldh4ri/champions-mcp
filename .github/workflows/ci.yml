@@ -43,9 +43,9 @@ jobs:
     # The Python suite on a real database (roster, movepools, usage: the data
     # tests check real upstream data) whose observed-team corpus is seeded
     # from a recorded slice (tests/fixtures/corpus.json.xz) through the real
-    # ingest + scraper code, so no long scrape runs here. The simulator image
-    # is present, so the end-to-end simulation tests run too. Strict: a
-    # skipped test fails.
+    # ingest + scraper code, so no long scrape runs here. The simulator and
+    # damage-calc images are present, so the end-to-end simulation and calc
+    # tests run too. Strict: a skipped test fails.
     name: Python tests (data pull + simulation)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -82,6 +82,15 @@ jobs:
           tags: champions-sim:latest
           load: true
           cache-from: type=gha,scope=champions-sim
+      - name: Build champions-calc (gated by its Champions data patch checks)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/calc/Dockerfile
+          tags: champions-calc:latest
+          load: true
+          cache-from: type=gha,scope=champions-calc
+          cache-to: type=gha,scope=champions-calc,mode=max
       - name: Check the web chat bridge compiles
         run: python -m py_compile docker/chat/main.py
       - name: "Tests (strict: any skip fails)"

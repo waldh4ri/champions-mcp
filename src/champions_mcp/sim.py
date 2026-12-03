@@ -2,7 +2,7 @@
 
 The sidecar (``docker/sim/``) runs Pokémon Showdown's simulator with its
 ``champions`` mod: the real Champions mechanics (Stat Points, Megas/Z-Megas,
-20 PP cap, no Tera, the new abilities) and the Reg M-C VGC/BSS formats and
+20 PP cap, no Tera, the new abilities) and the Reg M-D VGC/BSS formats and
 validator. Thousands of battles run in seconds across a worker pool.
 
 This module turns champions-mcp's team dicts into Showdown pastes, builds the
@@ -24,7 +24,7 @@ from typing import Any
 from . import log as logmod
 from .config import Settings
 from .db import Db
-from .formats import game_type, resolve_format
+from .formats import game_type, regulation_code, resolve_format
 from .names import try_resolve
 from .pokepaste import team_to_showdown
 
@@ -178,7 +178,32 @@ class BattleSimulator:
         if modal:
             notes.append(f"{modal} opponent team(s) from tournament/ladder data use each species' most "
                          "common Stat Point spread (that data records items/abilities/moves, not spreads)")
+        older = self._older_regulation(teams)
+        if older:
+            notes.append(f"{sum(older.values())} opponent team(s) are from an earlier regulation "
+                         f"({', '.join(sorted(older))}): the current one is too new to have enough "
+                         "published teams yet, so they stand in for its metagame")
         return teams, notes
+
+    def _older_regulation(self, teams: list[dict[str, Any]]) -> dict[str, int]:
+        """Opponents played under another regulation than the roster's -> count
+        per regulation (empty when all are current or the roster's is unknown)."""
+        current = regulation_code(self._db.meta("season"))
+        if not current or not teams:
+            return {}
+        ids = [t["id"] for t in teams]
+        marks = ",".join("?" * len(ids))
+        rows = self._db.query(
+            f"SELECT team_id, regulation FROM build_teams WHERE team_id IN ({marks}) "
+            f"UNION SELECT team_id, regulation FROM full_teams WHERE team_id IN ({marks})",
+            (*ids, *ids))
+        regs = {r["team_id"]: r["regulation"] for r in rows if r["regulation"]}
+        out: dict[str, int] = {}
+        for i in ids:
+            reg = regs.get(i)
+            if reg and reg != current:
+                out[reg] = out.get(reg, 0) + 1
+        return out
 
     def _full_teams(self, fmt_key: str, limit: int) -> list[dict[str, Any]]:
         """Complete teams from published team reports (``full_teams``): highest

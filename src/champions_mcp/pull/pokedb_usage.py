@@ -19,11 +19,19 @@ roster and reference tables the pull has already written. Only Stat Point
 spreads and teammates are read from the rendered HTML (they carry no JSON).
 
 Pages are fetched once per pull and only their parsed numbers are cached (in
-``pull-cache.sqlite``, for a day), never the ~0.5 MB of HTML each.
+``pull-cache.sqlite``, for a day), never the ~0.5 MB of HTML each. The
+current season's ranking is always fetched fresh, and Pokémon pages are cached
+under the ranking's update stamp, so the day's numbers are read as soon as
+pokedb publishes them (a season's first days change the most).
 
-Season choice: the newest season, unless it has only just started (fewer
-than ``MIN_RANKED`` entries ranked yet) and the previous season ran under the
-same regulation — then the previous one, which is still the right metagame.
+Season choice: the newest season played under the roster's regulation.
+pokedb opens a new regulation's ladder on rollover day, often before
+pokechamp.gg publishes that regulation's roster; reading it then would rank
+species and items the roster does not know yet, so until the roster catches
+up the previous regulation's last season is read instead. Within that, the
+newest season, unless it has only just started (fewer than ``MIN_RANKED``
+entries ranked yet) and the previous season ran under the same regulation —
+then the previous one, which is still the right metagame.
 """
 
 from __future__ import annotations
@@ -268,7 +276,8 @@ class PokedbUsageClient:
             ``{"season", "seasons": {n: reg}, "updated", "ranking": [[dex, form], ...]}``.
         """
         key = f"pokedb-usage:{_CACHE_VERSION}:list:{season}:{rule}"
-        cached = await self._cache.get(key)
+        # the current season is read fresh: its update stamp keys the pages
+        cached = await self._cache.get(key) if season is not None else None
         if cached:
             return cached
         query = f"rule={rule}" + (f"&season={season}" if season else "")
@@ -286,9 +295,12 @@ class PokedbUsageClient:
         await self._cache.set(key, data, ttl=_TTL)
         return data
 
-    async def pokemon(self, season: int, rule: int, dex: int, form: int) -> dict[str, Any]:
-        """One Pokémon's parsed usage for a season and rule."""
-        key = f"pokedb-usage:{_CACHE_VERSION}:show:{season}:{rule}:{dex:04d}-{form:02d}"
+    async def pokemon(self, season: int, rule: int, dex: int, form: int,
+                      updated: str | None = None) -> dict[str, Any]:
+        """One Pokémon's parsed usage for a season and rule, cached under the
+        ranking's ``updated`` stamp (a newer stamp refetches)."""
+        key = (f"pokedb-usage:{_CACHE_VERSION}:show:{season}:{rule}:{updated or ''}:"
+               f"{dex:04d}-{form:02d}")
         cached = await self._cache.get(key)
         if cached:
             return cached
@@ -299,6 +311,18 @@ class PokedbUsageClient:
 
 
 # ---------------------------------------------------------------- ingest
+
+def _roster_season(seasons: dict[str, str], newest: int, regulation: str | None) -> int | None:
+    """The season to read instead of ``newest`` when the ladder has moved to
+    a regulation the roster is not on yet: the newest season of the roster's
+    regulation. None when ``newest`` is fine (same regulation, or either
+    regulation unknown) or no season matches."""
+    reg = seasons.get(str(newest))
+    if not regulation or not reg or reg == regulation:
+        return None
+    matching = [int(n) for n, r in seasons.items() if r == regulation and int(n) < newest]
+    return max(matching, default=None)
+
 
 def _pick_season(current: dict[str, Any], previous: dict[str, Any] | None) -> dict[str, Any]:
     """The newest season, or the previous one while the newest is too young
@@ -362,6 +386,7 @@ async def ingest_usage(
     db: Db, settings: Settings, *,
     roster: dict[tuple[int, int], str],
     refs: dict[str, dict[int, tuple[str, str]]],
+    regulation: str | None = None,
 ) -> dict[str, Any]:
     """Write ``usage`` / ``usage_rank`` / ``teammates`` (and the roster's rank
     columns) from pokedb's ranked-ladder stats, both formats.
@@ -371,6 +396,8 @@ async def ingest_usage(
         settings: Runtime settings (pokedb base URL, concurrency, cache path).
         roster: ``(dex, form)`` -> slug for every legal non-Mega roster entry.
         refs: ``{"moves"|"abilities"|"items": {game id: (name, slug)}}``.
+        regulation: The roster's regulation (``"M-C"``); the ladder is read
+            from that regulation's seasons. None reads the newest season.
 
     Returns:
         Row counts plus which season each format was read from.
@@ -412,6 +439,14 @@ async def ingest_usage(
     try:
         for fmt, rule in RULES.items():
             current = await client.ranking(None, rule)
+            fallback = _roster_season(current["seasons"], current["season"], regulation)
+            if fallback is not None:
+                log.warning("ladder is on a newer regulation than the roster; reading the "
+                            "roster's regulation until its roster is published",
+                            format=fmt, ladder=f"M-{current['season']}",
+                            ladder_regulation=current["seasons"].get(str(current["season"])),
+                            roster_regulation=regulation, using=f"M-{fallback}")
+                current = await client.ranking(fallback, rule)
             previous = None
             if len(current["ranking"]) < MIN_RANKED and current["season"] > 1:
                 previous = await client.ranking(current["season"] - 1, rule)
@@ -444,8 +479,9 @@ async def ingest_usage(
             progress = logmod.Progress(log, f"{fmt} usage pages", total=len(entries))
 
             async def _fetch(dex: int, form: int, season: int = season, rule: int = rule,
+                             updated: str | None = chosen["updated"],
                              progress: logmod.Progress = progress) -> dict[str, Any]:
-                data = await client.pokemon(season, rule, dex, form)
+                data = await client.pokemon(season, rule, dex, form, updated)
                 progress.tick()
                 return data
 

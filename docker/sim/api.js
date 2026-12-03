@@ -10,9 +10,9 @@
  *   compare   {format, base, variants:[{id, paste}], opponents, games_per_opponent, ...}
  *   replay    {format, team_a, team_b, policy_a, policy_b, seed}
  *
- * Every simulated team is validated against the real Reg M-C format first:
+ * Every simulated team is validated against the real Reg M-D format first:
  * an unvalidated battle happily applies items Champions doesn't have
- * (Choice Specs / Band, Assault Vest are "Past" there).
+ * (Heavy-Duty Boots, Covert Cloak and Safety Goggles are "Past" there).
  */
 const engine = require('./engine');
 const { POLICIES, INFO_MODES } = require('./policies');

@@ -112,7 +112,7 @@ Read those before treating a surprising result as a bug.
 
 ## Battle simulation
 
-Simulation uses Pokémon Showdown's Champions mod and its pinned Reg M-C rules,
+Simulation uses Pokémon Showdown's Champions mod and its pinned Reg M-D rules,
 with an AI policy playing both sides. It is a matchup diagnostic, **not a ladder
 win-rate prediction**.
 

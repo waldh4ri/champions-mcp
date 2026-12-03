@@ -85,7 +85,7 @@ async def _run_corpus_only() -> int:
         log.error("--corpus-only needs an existing database; run a full pull first", db=settings.db_path)
         return 1
     t0 = time.perf_counter()
-    log.info("corpus refresh started", bold=True, db=settings.db_path, regulations=settings.builds_regulations)
+    log.info("corpus refresh started", bold=True, db=settings.db_path, regulations=settings.builds_regulations or "roster's own")
     stats = await _refresh_builds_only(settings)
     if stats is None:
         return 1

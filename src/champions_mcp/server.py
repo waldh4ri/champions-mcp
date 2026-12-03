@@ -405,9 +405,10 @@ async def list_items(
     call this before assigning items rather than reaching for an item you
     remember from another game.
 
-    Champions' pool is much smaller than other games': Choice Scarf is the only
-    Choice item, and there is no Assault Vest, Heavy-Duty Boots, Covert Cloak or
-    Safety Goggles. **If an item is not in this list, it does not exist here.**
+    Champions' pool is much smaller than other games' and changes with each
+    regulation: Choice Band, Choice Specs and Assault Vest only arrived with
+    Reg M-D, and there is still no Heavy-Duty Boots, Covert Cloak or Safety
+    Goggles. **If an item is not in this list, it does not exist here.**
 
     Mega Stones are hidden by default (around half of the item pool, and the
     stone is decided by which Mega you want — see list_megas); pass
@@ -625,9 +626,10 @@ async def get_role_description(role: str, format: str | None = None) -> dict[str
     roles it pairs with, and the roles that answer it.
 
     Anything under `not_in_champions` does not exist in this game — Champions'
-    item pool is much smaller than other games': Choice Scarf is the only Choice
-    item, and there is no Assault Vest, Heavy-Duty Boots, Covert Cloak or Safety
-    Goggles. Bulk and power come from Stat Points and typing.
+    item pool is much smaller than other games' and changes with each
+    regulation: Choice Band, Choice Specs and Assault Vest only arrived with
+    Reg M-D, and there is still no Heavy-Duty Boots, Covert Cloak or Safety
+    Goggles.
 
     Accepts an id, name or alias ('offensive pivot', 'scarfer', 'follow me
     user'); ambiguous input returns candidates. Pass format='vgc'|'bss' for an
@@ -1028,7 +1030,7 @@ _SIM_TEAM_DOC = (
     "team, as the simulation played it: use it to replay a bad matchup). A missing "
     "spread/nature/ability is filled with that species' most common one and "
     "reported under `assumptions`. Teams are checked with the simulator's own "
-    "Reg M-C validator first; an illegal team returns `problems`.\n\n"
+    "Reg M-D validator first; an illegal team returns `problems`.\n\n"
     "`information` sets what each side's AI knows about the other: "
     "\"open_sheets\" (default; Open Team Sheets: real moves/items/abilities, "
     "spreads and natures assumed to be the species' usual ones), \"closed\" "
@@ -1058,7 +1060,7 @@ async def simulate_vs_meta(
     games_per_opponent: int = 20, policy: str = "heuristic", seed: int = 1,
     information: str = "open_sheets",
 ) -> dict[str, Any]:
-    """Simulate a team against the top observed Reg M-C teams (tournament/ladder
+    """Simulate a team against the top observed Reg M-D teams (tournament/ladder
     corpus) with the Pokémon Showdown engine and Champions mechanics. Returns
     win rate with a 95% CI, `worst_matchups`/`best_matchups` (which real teams
     beat it), per-member stats (`brought_pct`, `lead_pct`, KOs, faint rate,
