@@ -1,7 +1,7 @@
 # Testing a team in simulation
 
 The simulate tools play real battles with Pokémon Showdown's engine and the
-Champions mechanics (Stat Points, Megas/Z-Megas, Reg M-C rules), an AI
+Champions mechanics (Stat Points, Megas/Z-Megas, Reg M-D rules), an AI
 playing both sides. Hundreds of games take seconds. Use them to *test* a
 team the calcs already support, not to replace the calcs.
 

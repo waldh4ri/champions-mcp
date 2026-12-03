@@ -11,12 +11,12 @@
 const { Battle, Teams, TeamValidator, Dex } = require(process.env.PS_SIM || '/ps/dist/sim');
 const { choose } = require('./policies');
 
-// Our format names -> Showdown format ids. Reg M-C is the live regulation;
+// Our format names -> Showdown format ids. Reg M-D is the live regulation;
 // both formats are "Flat Rules" (Lv 50, Item/Species Clause, bring 4 of 6
 // for VGC and 3 of 6 for BSS) on the `champions` mod.
 const FORMATS = {
-  vgc: 'gen9championsvgc2026regmc',
-  bss: 'gen9championsbssregmc',
+  vgc: 'gen9championsvgc2026regmd',
+  bss: 'gen9championsbssregmd',
 };
 
 // A battle that hasn't ended after this many turns is scored as a tie (two

@@ -9,6 +9,8 @@ MCP client limits.
 
 from __future__ import annotations
 
+import pytest
+
 from champions_mcp import (
     legality, pokedex, reference, roles, roster, teambuilder, usage,
 )
@@ -237,10 +239,10 @@ def test_list_items_groups_the_pool_and_hides_stones(db):
     assert "mega-stones" not in listing["items_by_category"]
 
     # the pool's defining fact, stated where it will be read
-    assert "only Choice item" in listing["note"]
+    assert "does not exist here" in listing["note"]
     names = {r["name"] for r in db.query("SELECT name FROM items")}
     assert "Choice Scarf" in names
-    assert not ({"Choice Band", "Choice Specs"} & names)
+    assert not ({"Heavy-Duty Boots", "Covert Cloak", "Safety Goggles"} & names)
 
     # non-stone entries carry their effect text where the source has it
     non_stone = [i for group, items in listing["items_by_category"].items()
@@ -637,6 +639,8 @@ def test_every_mega_maps_to_a_calc_forme(db):
     assert names["Mega Lucario Z"] == "Lucario-Mega-Z"
     assert names["Mega Charizard X"] == "Charizard-Mega-X"
     assert names["Mega Meowstic (Male)"] == "Meowstic-M-Mega"
+    if "Mega Tatsugiri" in names:  # Reg M-D onwards
+        assert names["Mega Tatsugiri"] == "Tatsugiri-Curly-Mega"
     assert all("-Mega" in n for n in names.values())
 
 
@@ -720,3 +724,49 @@ def test_calc_explain_covers_every_move_retyping_ability(db):
         db, "Hyper Voice", "Incineroar", None, None, "Primarina", None, "Liquid Voice")["move_type_note"]
     assert "boosts it 20%" in explain.explain_damage(
         db, "Double-Edge", "Garchomp", None, None, "Mega Altaria", "Altarianite", None)["move_type_note"]
+
+
+def _calc_available() -> bool:
+    import subprocess
+
+    from champions_mcp.config import Settings
+    s = Settings.load()
+    if s.calc_http:
+        return True
+    try:
+        r = subprocess.run([s.calc_docker, "image", "inspect", s.calc_image],
+                           capture_output=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0
+
+
+@pytest.mark.skipif(not _calc_available(), reason="champions-calc image not built")
+def test_reg_md_items_and_megas_reach_the_calc(db):
+    """Reg M-D's damage items must change the numbers (upstream's Champions
+    mechanics predate them and silently ignored them), and its Megas must be
+    calced as their own formes."""
+    import asyncio
+
+    from champions_mcp.config import Settings
+    from champions_mcp.damage import DamageCalculator
+    if not db.get_item("choice-specs"):
+        pytest.skip("database predates Reg M-D")
+    calc = DamageCalculator(Settings.load(), db)
+
+    def top(**kw):
+        req = {"attacker": "Latios", "attacker_nature": "Modest", "defender": "Garchomp",
+               "move": "Psychic", **kw}
+        r = asyncio.run(calc.calculate(req))
+        assert "error" not in r, r
+        return r["max_damage"]
+
+    plain = top()
+    assert top(attacker_item="Choice Specs") > plain
+    assert top(defender_item="Assault Vest") < plain
+    r = asyncio.run(calc.calculate({"attacker": "Heatran", "attacker_item": "Heatranite",
+                                    "defender": "Dondozo", "move": "Magma Storm"}))
+    assert "Heatran-Mega" in r["description"], r   # its Mega and signature move
+    r = asyncio.run(calc.calculate({"attacker": "Tatsugiri", "attacker_item": "Tatsugirinite",
+                                    "defender": "Greninja (Battle Bond)", "move": "Draco Meteor"}))
+    assert "Tatsugiri-Curly-Mega" in r["description"] and "Greninja-Bond" in r["description"], r

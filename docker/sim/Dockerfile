@@ -3,13 +3,13 @@
 #
 # Showdown is cloned at a pinned commit: its `champions` mod carries the real
 # Champions mechanics (Stat Points, Megas/Z-Megas, 20 PP cap, no Tera, the new
-# abilities) and the Reg M-C VGC/BSS formats + validator. The npm package lags
+# abilities) and the Reg M-D VGC/BSS formats + validator. The npm package lags
 # (0.11.11 stops at Reg M-B), so build from source. Bump SHOWDOWN_SHA
 # deliberately; the self-test below gates every build.
 #
 #   docker build -f docker/sim/Dockerfile -t champions-sim:latest .
 FROM node:22-alpine AS build
-ARG SHOWDOWN_SHA=16db150abae0829180b8721da3bff0e51896a223
+ARG SHOWDOWN_SHA=dd7a835cdc34cc02cbbfbc5c2e5dd6e21179ed24
 RUN apk add --no-cache git \
  && git init -q /ps && cd /ps \
  && git remote add origin https://github.com/smogon/pokemon-showdown.git \
@@ -19,7 +19,7 @@ RUN npm ci --no-audit --no-fund --ignore-scripts && node build \
  && rm -rf node_modules/.cache .git
 
 FROM node:22-alpine
-ARG SHOWDOWN_SHA=16db150abae0829180b8721da3bff0e51896a223
+ARG SHOWDOWN_SHA=dd7a835cdc34cc02cbbfbc5c2e5dd6e21179ed24
 ENV SHOWDOWN_SHA=$SHOWDOWN_SHA PS_SIM=/ps/dist/sim NODE_ENV=production
 # The compiled sim requires a few runtime deps from Showdown's node_modules.
 COPY --from=build /ps/dist /ps/dist
