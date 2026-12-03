@@ -19,7 +19,10 @@ Two response shapes:
   look like a list of rows?) rather than by key name.
 
 Every endpoint used covers the whole game in one request, cached through
-``Cache`` so a rebuild costs a handful of requests at most.
+``Cache`` so a rebuild costs a handful of requests at most. The regulations
+listing is always fetched fresh, and the other entries are cached per
+regulation: the day a new regulation's roster goes up, the next pull reads
+it instead of serving the old regulation's cached roster for up to a day.
 """
 
 from __future__ import annotations
@@ -84,17 +87,25 @@ class PokechampClient:
         )
         self._cache = cache
         self._sem = asyncio.Semaphore(concurrency)
+        # cache-key scope: the current regulation, once :meth:`regulations` ran
+        self._scope = ""
 
     async def aclose(self) -> None:
         """Close the underlying HTTP client."""
         await self._http.aclose()
 
-    async def _get_json(self, path: str) -> Any:
-        """Cached GET returning the parsed JSON body verbatim (no decoding)."""
-        key = f"pokechamp:{path}"
-        cached = await self._cache.get(key)
-        if cached is not None:
-            return cached
+    async def _get_json(self, path: str, *, fresh: bool = False) -> Any:
+        """Cached GET returning the parsed JSON body verbatim (no decoding).
+
+        Args:
+            path: Site path.
+            fresh: Skip the cache read (the response is still cached).
+        """
+        key = f"pokechamp:{self._scope}{path}"
+        if not fresh:
+            cached = await self._cache.get(key)
+            if cached is not None:
+                return cached
         async with self._sem:
             resp = await self._http.get(path)
             resp.raise_for_status()
@@ -102,13 +113,13 @@ class PokechampClient:
         await self._cache.set(key, data, ttl=_TTL)
         return data
 
-    async def _get_payload(self, path: str) -> dict[str, Any]:
+    async def _get_payload(self, path: str, *, fresh: bool = False) -> dict[str, Any]:
         """Cached GET of a Nuxt ``_payload.json``, fully devalue-decoded.
 
         Returns:
             The decoded payload's ``data`` dict (cache-key -> value).
         """
-        raw = await self._get_json(path)
+        raw = await self._get_json(path, fresh=fresh)
         return nuxt_payload.decode(raw)["data"]
 
     # ---- roster + legality --------------------------------------------- #
@@ -190,10 +201,16 @@ class PokechampClient:
         Returns:
             Rows with ``title, format, teamSize, startDate, endDate,
             allowedPokemonCount``. Informational only — team-size rules stay
-            hand-maintained in ``data/formats.json``.
+            hand-maintained in ``data/formats.json``. Always fetched fresh;
+            every later request is cached under the current regulation, so
+            call this first.
         """
-        data = await self._get_payload("/database/regulations/_payload.json")
-        return _pick(data, _is_row_list)
+        data = await self._get_payload("/database/regulations/_payload.json", fresh=True)
+        rows = _pick(data, _is_row_list)
+        current = next((r for r in rows if r.get("endDate") is None), None)
+        if current:
+            self._scope = f"{current.get('title')}@{current.get('startDate')}:"
+        return rows
 
     # ---- batch helper ---------------------------------------------------- #
     async def gather(self, coros: list) -> list:

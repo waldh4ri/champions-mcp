@@ -40,7 +40,7 @@ class Settings:
     limitless_key: str | None  # optional; only raises the rate limit
     pokedb_base: str         # champs.pokedb.tokyo — ranked usage stats + BSS ladder team export
     pokedb_concurrency: int  # max in-flight pokedb usage-page requests
-    builds_regulations: tuple[str, ...]  # which regulations to ingest
+    builds_regulations: tuple[str, ...]  # which regulations to ingest; () = the roster's own
     builds_max_events: int   # cap on tournaments fetched per regulation
     builds_min_players: int  # skip tiny events — they are noise, not evidence
     builds_half_life_days: float  # recency decay applied to observation weights
@@ -101,7 +101,7 @@ class Settings:
             ),
             builds_regulations=tuple(
                 r.strip() for r in os.environ.get(
-                    "CHAMPIONS_MCP_BUILDS_REGULATIONS", "M-C"
+                    "CHAMPIONS_MCP_BUILDS_REGULATIONS", ""
                 ).split(",") if r.strip()
             ),
             builds_max_events=int(
