@@ -83,10 +83,9 @@ _ROLES: list[dict[str, Any]] = [
             "does not need to survive; it needs to make the opponent's walls "
             "stop being walls. Distinguish it from a sweeper: a sweeper wins the "
             "game itself, a wallbreaker makes the game winnable. Champions note: "
-            "there is no Choice Band here — Choice Scarf is the only Choice item "
-            "in the game — so breakers rely on Life Orb, Muscle Band, Expert Belt "
-            "or a type-enhancement item rather than the locked 1.5× boost other "
-            "formats assume."
+            "Choice Band only arrived with Reg M-D; it trades flexibility for the "
+            "locked 1.5× boost, while Life Orb, Muscle Band, Expert Belt or a "
+            "type-enhancement item keep the breaker free to pick its move."
         ),
         "formats": _f(
             vgc=("core", "Doubles is a short format — you rarely get more than "
@@ -107,8 +106,8 @@ _ROLES: list[dict[str, Any]] = [
             "Close Combat", "Knock Off", "Earthquake", "Flare Blitz",
             "Wood Hammer", "Play Rough", "Double-Edge", "Outrage",
         ],
-        "signature_items": ["Life Orb", "Muscle Band", "Expert Belt", "Black Belt",
-                            "Choice Scarf"],
+        "signature_items": ["Choice Band", "Life Orb", "Muscle Band", "Expert Belt",
+                            "Black Belt"],
         "signature_abilities": ["Adaptability", "Sheer Force", "Tough Claws", "Guts"],
         "sp_guidance": "Max Attack (32 SP) is close to mandatory. Spend what's "
                        "left on the bulk that lets it live one relevant hit, "
@@ -134,10 +133,10 @@ _ROLES: list[dict[str, Any]] = [
             "Same logic as the physical wallbreaker, aimed at the other defensive "
             "stat. It matters as a separate role because defensive Pokémon are "
             "rarely bulky on both sides: a team's designated physical wall often "
-            "folds to a strong special hit and vice versa. Champions note: there "
-            "is no Assault Vest in this game, so a special wall has to buy its "
-            "Special Defense with Stat Points and typing rather than with an "
-            "item — which makes the 66-SP cap the real constraint on the role."
+            "folds to a strong special hit and vice versa. Champions note: "
+            "Assault Vest only arrived with Reg M-D; without it a special wall "
+            "buys its Special Defense with Stat Points and typing, which makes "
+            "the 66-SP cap the real constraint on the role."
         ),
         "formats": _f(
             vgc=("core", "Also the natural home for spread special moves, which "
@@ -154,8 +153,8 @@ _ROLES: list[dict[str, Any]] = [
             "Overheat", "Draco Meteor", "Hydro Pump", "Leaf Storm", "Thunderbolt",
             "Moonblast", "Sludge Bomb", "Focus Blast",
         ],
-        "signature_items": ["Life Orb", "Wise Glasses", "Expert Belt", "Charcoal",
-                            "Choice Scarf"],
+        "signature_items": ["Choice Specs", "Life Orb", "Wise Glasses", "Expert Belt",
+                            "Charcoal"],
         "signature_abilities": ["Adaptability", "Protean", "Solar Power", "Drought"],
         "sp_guidance": "Max Special Attack (32 SP). The remaining 34 SP usually "
                        "buy either a single Speed benchmark or enough HP/Def to "
@@ -742,8 +741,8 @@ _ROLES: list[dict[str, Any]] = [
         "formats": _f(
             vgc=("situational", "A dedicated passive special wall rarely earns a "
                  "slot in a bring-4 format; the bulk is usually folded into a "
-                 "bulky attacker instead. With no Assault Vest in Champions, "
-                 "that trade-off is even sharper here."),
+                 "bulky attacker instead — often holding Assault Vest, "
+                 "available since Reg M-D."),
             bss=("common", "Standard on balance teams; pairs with a physical "
                  "wall to cover both sides."),
         ),
@@ -757,12 +756,12 @@ _ROLES: list[dict[str, Any]] = [
                             "Wacan Berry"],
         "signature_abilities": ["Regenerator", "Thick Fat", "Water Absorb",
                                 "Volt Absorb", "Flash Fire"],
-        "sp_guidance": "Same HP-first logic as the physical wall, but with no "
-                       "Assault Vest available the SP have to do all the work: "
-                       "split HP and Special Defense and confirm the exact "
-                       "survival benchmark with calc_damage. A type-protection "
-                       "berry (Wacan, Occa, Passho…) is the closest Champions "
-                       "equivalent to an item-based bulk boost, for one hit.",
+        "sp_guidance": "Same HP-first logic as the physical wall: split HP and "
+                       "Special Defense and confirm the exact survival "
+                       "benchmark with calc_damage. A wall with recovery or "
+                       "status moves cannot hold Assault Vest, so the SP do "
+                       "the work; a type-protection berry (Wacan, Occa, "
+                       "Passho…) adds bulk against one hit.",
         "pairs_with": ["physical-wall", "cleric", "defensive-pivot"],
         "answered_by": ["physical-wallbreaker", "mixed-attacker", "stallbreaker"],
         "find_candidates": [

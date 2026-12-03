@@ -161,10 +161,11 @@ def list_items(
         out["note"] = (
             f"{len(stones)} Mega Stones hidden — pass include_mega_stones=True, "
             "or use list_megas to see which stone unlocks which Mega. Champions' "
-            "item pool is much smaller than other games': Choice Scarf is the "
-            "only Choice item, and there is no Assault Vest, Heavy-Duty Boots, "
-            "Covert Cloak or Safety Goggles. If an item is not in this list it "
-            "does not exist here."
+            "item pool is much smaller than other games' and changes with each "
+            "regulation: Choice Band, Choice Specs and Assault Vest only arrived "
+            "with Reg M-D, and there is still no Heavy-Duty Boots, Covert Cloak "
+            "or Safety Goggles. If an item is not in this list it does not "
+            "exist here."
         )
     if len(shown) < len(pool):
         out["truncated"] = (f"Showing {len(shown)} of {len(pool)} — raise `limit` "

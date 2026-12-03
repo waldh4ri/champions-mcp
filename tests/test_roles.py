@@ -90,8 +90,8 @@ def test_list_roles_filters_by_category_and_query():
 
 def test_signatures_exist_in_champions(db):
     """Every signature move/item/ability must be real in Champions — this is the
-    guard against the catalogue teaching Choice Band or Assault Vest, which this
-    game does not have."""
+    guard against the catalogue teaching items this game does not have
+    (Heavy-Duty Boots, Covert Cloak...)."""
     unknown = []
     for r in roles._ROLES:
         sig = roles.get_role_description(db, r["id"])["champions_signature"]

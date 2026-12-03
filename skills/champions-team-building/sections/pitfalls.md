@@ -3,11 +3,11 @@
 - **Moves**: SV learnsets are wrong here. Confirm via `get_pokemon_moves`.
   Notably absent: Teleport, Aromatherapy, Court Change, Spore, Tail Glow.
 - **Items**: call `list_items` once — if an item is not in it, it does not exist
-  here. The Champions item pool is much smaller than other games'.
-  **Choice Scarf is the only Choice item** — there is no Choice Band or Specs —
-  and there is no Assault Vest, Heavy-Duty Boots, Covert Cloak or Safety
-  Goggles. Bulk and power must come from Stat Points, typing and abilities
-  instead. Confirm with `search_items` before planning around any item.
+  here. The Champions item pool is much smaller than other games' and
+  changes with each regulation: **Choice Band, Choice Specs and Assault Vest
+  only arrived with Reg M-D**, and there is still no Heavy-Duty Boots, Covert
+  Cloak or Safety Goggles. Confirm with `search_items` before planning around
+  any item.
 - **Stats**: Stat Points (66/32, 1 SP = +1), not 252-EV math.
 - **Protect is a doubles move.** In VGC it is near-mandatory (250 of 268 species
   run it, many above 90%). In BSS it is usually a wasted turn — only 48 of 268
