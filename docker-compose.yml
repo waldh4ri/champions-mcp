@@ -3,7 +3,7 @@
 # Services
 # --------
 #   champions-calc - @smogon/calc HTTP sidecar (Node 20, gen-0 Champions mode)
-#   champions-sim  - Pokémon Showdown battle simulator sidecar (Node 22, champions mod)
+#   champions-sim  - Pokémon Showdown battle simulator sidecar (Node 24, champions mod)
 #   champions-mcp  - MCP server (Python 3.12, streamable-HTTP transport)
 #
 # These three form the core stack and are always started. Two optional

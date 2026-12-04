@@ -88,6 +88,7 @@ Freshness is checked **on container start**, not on a background schedule. See
 | `SIM_IMAGE` | `champions-sim:latest` | Compose simulator image tag. |
 | `SIM_WORKERS` | `0` | Sidecar worker count; `0` automatically uses allowed CPUs, capped by available memory. |
 | `SIM_MAX_BATTLES` | `50000` | Sidecar's own per-request battle cap. |
+| `SIM_FASTPATH` | `1` | Sidecar's exact speedups to Showdown's event dispatch, format lookups and move copies (`docker/sim/fastpath.js`); `0` runs Showdown's own code, for comparison only. Results are identical either way; the image self-test checks this. |
 
 An HTTP URL selects a long-running sidecar. Without it, Python uses a one-shot
 container; the damage container runs with networking disabled. The core Compose
