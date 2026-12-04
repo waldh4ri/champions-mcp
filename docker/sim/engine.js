@@ -9,6 +9,7 @@
  */
 
 const { Battle, Teams, TeamValidator, Dex } = require(process.env.PS_SIM || '/ps/dist/sim');
+const fastpath = require('./fastpath');
 const { choose } = require('./policies');
 
 // Our format names -> Showdown format ids. Reg M-D is the live regulation;
@@ -229,7 +230,10 @@ function condenseLog(log) {
 
 /** Preload the dex data for every served format (moves the cost off the first battle). */
 function warm() {
-  for (const id of Object.values(FORMATS)) Dex.forFormat(Dex.formats.get(id)).includeData();
+  for (const id of Object.values(FORMATS)) {
+    Dex.forFormat(Dex.formats.get(id)).includeData();
+    fastpath.prime(id);
+  }
 }
 
 module.exports = { FORMATS, formatId, parseTeam, validate, runBattle, jobSeed, mulberry32, condenseLog, warm, MAX_TURNS };

@@ -132,11 +132,13 @@ class Pool {
 
   /**
    * Run a job list across the pool; results come back ordered by k.
-   * ~4 chunks per worker keeps every core busy to the end (battles vary a
-   * lot in length) without drowning the pool in messages.
+   * Small chunks (~16 per worker, at most 25 battles) keep every core busy to
+   * the end: battle lengths vary a lot (a BSS p95 is ~4x its median), and
+   * with big chunks the other workers sat idle behind the last one. A chunk
+   * message is a few tens of KB, nothing next to the battles it carries.
    */
   async runJobs(base, jobs) {
-    const chunk = Math.max(2, Math.ceil(jobs.length / (this.size * 4)));
+    const chunk = Math.max(1, Math.min(25, Math.ceil(jobs.length / (this.size * 16))));
     const parts = [];
     for (let i = 0; i < jobs.length; i += chunk) parts.push(this.run({ ...base, jobs: jobs.slice(i, i + chunk) }));
     const out = (await Promise.all(parts)).flat();

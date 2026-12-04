@@ -5,6 +5,8 @@
  *   1. Legality: the fixture teams pass Reg M-D; a "Past" item is rejected.
  *   2. Robustness: every policy, both formats, zero sim errors.
  *   3. Determinism: identical seeds give identical results.
+ *  3a. Fast path: fastpath.js plays the same battles as Showdown's own code
+ *      (and copies moves exactly like it).
  *   4. Policy ladder: heuristic beats random and greedy.
  *   5. Tactics: takes the super-effective hit; doesn't double into a foe that
  *      one attack already KOs.
@@ -85,6 +87,21 @@ async function main() {
     const other = await api.handle(pool, 'simulate', { ...req, seed: 43 });
     assert.notDeepStrictEqual(other.per_opponent, a.per_opponent, 'a different seed should play different games');
     ok('determinism');
+
+    // 3a. fastpath.js changes speed only: the same battles, played on
+    // Showdown's own code paths (SIM_FASTPATH=0, in a child process), come
+    // out identical, and every move copy matches Showdown's deepClone.
+    fastpathMoveCopies();
+    for (const fmt of ['vgc', 'bss']) {
+      const body = { format: fmt, team: TEAMS[0], opponents, games_per_opponent: quick ? 4 : 10, seed: 7 };
+      const fast = JSON.parse(JSON.stringify(await api.handle(pool, 'simulate', body))); // (as the child's)
+      const plain = unpatchedRun({ op: 'simulate', ...body });
+      assert(fast.ok && plain.ok, `fastpath ${fmt}: ${JSON.stringify(fast.ok ? plain : fast).slice(0, 300)}`);
+      for (const k of ['per_opponent', 'members', 'opponent_threats', 'avg_turns', 'policy_fallbacks']) {
+        assert.deepStrictEqual(fast[k], plain[k], `fastpath ${fmt}: ${k} differs from Showdown's own code paths`);
+      }
+    }
+    ok('fastpath matches showdown');
 
     // 3b. bad input fails cleanly, never crashes the sidecar
     for (const [label, body, op] of [
@@ -205,6 +222,37 @@ async function main() {
     await pool.close();
   }
   console.log(`selftest passed (${results.length} checks)`);
+}
+
+/** Run one api request in a child process with fastpath.js disabled. */
+function unpatchedRun(request) {
+  const out = require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'cli.js')], {
+    input: JSON.stringify(request), env: { ...process.env, SIM_FASTPATH: '0', SIM_WORKERS: '2' },
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return JSON.parse(out.toString());
+}
+
+/** fastpath's getActiveMove copies equal Showdown's deepClone, for every move. */
+function fastpathMoveCopies() {
+  const { Dex } = require(process.env.PS_SIM || '/ps/dist/sim');
+  const { Utils } = require(path.join(process.env.PS_SIM || '/ps/dist/sim', '..', 'lib', 'utils'));
+  const same = (a, b, src, at) => {
+    if (a === null || typeof a !== 'object') return assert.strictEqual(a, b, at);
+    assert.notStrictEqual(a, src, `${at}: shares a nested object with the dex`);
+    assert.strictEqual(Object.getPrototypeOf(a), Object.getPrototypeOf(b), `${at}: prototype`);
+    assert.deepStrictEqual(Object.keys(a), Object.keys(b), `${at}: keys`);
+    for (const k of Object.keys(a)) same(a[k], b[k], src[k], `${at}.${k}`);
+  };
+  for (const fmt of Object.values(engine.FORMATS)) {
+    const dex = Dex.forFormat(Dex.formats.get(fmt));
+    for (const m of dex.moves.all()) {
+      const base = dex.moves.get(m.id);
+      const ref = Utils.deepClone(base);
+      ref.hit = 0;
+      same(dex.getActiveMove(m.id), ref, base, `${fmt} ${m.id}`);
+    }
+  }
 }
 
 const set = (species, moves, extra = {}) => ({

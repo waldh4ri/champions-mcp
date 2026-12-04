@@ -218,12 +218,11 @@ async function compare(pool, body) {
   // variance than two independent win rates.
   const jobs = buildJobs(opponents.length, gpo, seed, swap);
   const t0 = Date.now();
-  const runs = [];
-  for (const v of variants) {
-    runs.push(await pool.runJobs({
-      formatid, policy, opponentPolicy: oppPolicy, view, teams: [v.paste, ...opponents.map(o => o.paste)],
-    }, jobs));
-  }
+  // All variants are queued at once, so no worker waits for one variant's
+  // last chunk before starting the next variant.
+  const runs = await Promise.all(variants.map(v => pool.runJobs({
+    formatid, policy, opponentPolicy: oppPolicy, view, teams: [v.paste, ...opponents.map(o => o.paste)],
+  }, jobs)));
   const ms = Date.now() - t0;
   const base = runs[0];
   const report = variants.map((v, i) => {

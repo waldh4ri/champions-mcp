@@ -19,6 +19,7 @@
  */
 
 const { PRNG, toID, Battle } = require(process.env.PS_SIM || '/ps/dist/sim');
+require('./fastpath');
 
 // ------------------------------------------------------ information model
 //
@@ -1189,7 +1190,36 @@ function isAttackerSet(dex, p) {
   });
 }
 
+// Team-preview scores are a pure function of the two teams as this side sees
+// them (own sets; the foe's sets through the information view) at preview,
+// where nothing has happened yet: no damage, boosts, status or field. A
+// worker replays the same pairing for every game against an opponent, so the
+// numbers are kept per pairing; the `form` objects, which point at this
+// battle's Pokémon, are rebuilt every time.
+const previewMemo = new Map();
+const PREVIEW_MEMO_MAX = 4000;
+
+function previewKey(battle, side, lead) {
+  const own = side.pokemon.map(p => p.set);
+  const foe = side.foe.pokemon.map(p => [p.set, p.storedStats, p.maxhp, p.hp, p.item, p.ability, p.moveSlots.map(m => m.id)]);
+  return JSON.stringify([battle.format.id, side.active.length, lead, own, foe]);
+}
+
 function previewScores(battle, side, lead) {
+  const key = previewKey(battle, side, lead);
+  const memo = previewMemo.get(key);
+  if (memo) {
+    return memo.map(x => ({
+      ...x, form: previewForm(battle, side.pokemon[x.i], true), ...(x.passGain ? { passGain: [...x.passGain] } : {}),
+    }));
+  }
+  const info = computePreviewScores(battle, side, lead);
+  if (previewMemo.size >= PREVIEW_MEMO_MAX) previewMemo.clear();
+  previewMemo.set(key, info.map(({ form, ...x }) => ({ ...x, ...(x.passGain ? { passGain: [...x.passGain] } : {}) })));
+  return info;
+}
+
+function computePreviewScores(battle, side, lead) {
   const doubles = side.active.length > 1;
   const theirs = side.foe.pokemon.map(p => previewForm(battle, p, true));
   const info = side.pokemon.map((p, i) => {
@@ -2573,12 +2603,17 @@ function lookaheadPick(battle, side, cands, rng) {
   const top = replies[0].score;
   const w = replies.map(r => Math.exp((r.score - top) / 25));
   const wsum = w.reduce((x, y) => x + y, 0);
-  let snap;
+  // One snapshot, parsed once, shared by every branch: Battle.fromJSON copies
+  // all of it into the new battle except `log` (each branch gets its own copy
+  // below) and the Pokémon sets, which the Pokemon constructor only
+  // normalizes in place, writing the same values every time.
+  let snap, snapLog;
   // (our per-decision caches live on the battle and aren't serializable)
   const caches = [battle._dmgCache, battle._duelMemo];
   battle._dmgCache = null; battle._duelMemo = null;
   try {
-    snap = JSON.stringify(battle.toJSON());
+    snap = JSON.parse(JSON.stringify(battle.toJSON()));
+    snapLog = snap.log;
   } catch (e) {
     return null;
   } finally {
@@ -2592,6 +2627,7 @@ function lookaheadPick(battle, side, cands, rng) {
     for (let r = 0; r < replies.length && ok; r++) {
       let sum = 0;
       for (let k = 0; k < LA_SAMPLES; k++) {
+        snap.log = snapLog.slice();
         const c = Battle.fromJSON(snap);
         try {
           c.prng = new PRNG([1 + rint(rng, 65535), 1 + rint(rng, 65535), 1 + rint(rng, 65535), 1 + rint(rng, 65535)]);

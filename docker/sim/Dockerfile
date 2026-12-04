@@ -8,7 +8,7 @@
 # deliberately; the self-test below gates every build.
 #
 #   docker build -f docker/sim/Dockerfile -t champions-sim:latest .
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 ARG SHOWDOWN_SHA=dd7a835cdc34cc02cbbfbc5c2e5dd6e21179ed24
 RUN apk add --no-cache git \
  && git init -q /ps && cd /ps \
@@ -18,7 +18,7 @@ WORKDIR /ps
 RUN npm ci --no-audit --no-fund --ignore-scripts && node build \
  && rm -rf node_modules/.cache .git
 
-FROM node:22-alpine
+FROM node:24-alpine
 ARG SHOWDOWN_SHA=dd7a835cdc34cc02cbbfbc5c2e5dd6e21179ed24
 ENV SHOWDOWN_SHA=$SHOWDOWN_SHA PS_SIM=/ps/dist/sim NODE_ENV=production
 # The compiled sim requires a few runtime deps from Showdown's node_modules.
