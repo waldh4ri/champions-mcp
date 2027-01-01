@@ -348,6 +348,30 @@ def _stone_for(slug: str, ja_name: str, stones: dict[str, dict[str, str]]) -> tu
     return (name, slugify(name)) if name else None
 
 
+def _learn_stone_ids(
+    fetched: list[tuple[str, dict[str, Any]]],
+    item_ref: dict[int, tuple[str, str]],
+    stones: dict[str, dict[str, str]],
+) -> dict[int, tuple[str, str]]:
+    """Map pokedb's renumbered Mega Stone ids (3001+) using their holders.
+
+    Once an id is identified on the species that actually Mega Evolves with it
+    (picking the highest-rate valid holder per id so a stray stone on another
+    Mega cannot mislabel it), the same id also resolves when a non-Mega Pokémon
+    holds it on the ladder (e.g. Castform holding Meganiumite).
+    """
+    best: dict[int, tuple[float, tuple[str, str]]] = {}
+    for slug, data in fetched:
+        for e in data["items"]:
+            item_id = e["id"]
+            if item_id in item_ref:
+                continue
+            hit = _stone_for(slug, e.get("name", ""), stones)
+            if hit and e["rate"] > best.get(item_id, (-1.0, hit))[0]:
+                best[item_id] = (e["rate"], hit)
+    return {**item_ref, **{k: v[1] for k, v in best.items()}}
+
+
 def _usage_rows(
     slug: str, fmt: str, data: dict[str, Any], refs: dict[str, dict[int, tuple[str, str]]],
     skipped: dict[str, int], stones: dict[str, dict[str, str]],
@@ -436,6 +460,7 @@ async def ingest_usage(
     ranks: dict[str, dict[str, int]] = {fmt: {} for fmt in RULES}
     skipped: dict[str, int] = {}
     sources: dict[str, Any] = {}
+    per_format: list[tuple[str, list[tuple[str, tuple[int, int]]], list[dict[str, Any]]]] = []
     try:
         for fmt, rule in RULES.items():
             current = await client.ranking(None, rule)
@@ -486,15 +511,24 @@ async def ingest_usage(
                 return data
 
             pages = await asyncio.gather(*(_fetch(dex, form) for _slug, (dex, form) in entries))
-            for (slug, _key), data in zip(entries, pages):
-                rows_rank.append((fmt, ranks[fmt][slug], slug))
-                rows_usage += _usage_rows(slug, fmt, data, refs, skipped, stones)
-                mates = [m for m in (resolve(d, f) for d, f in data["teammates"]) if m and m != slug]
-                for rank, mate in enumerate(dict.fromkeys(mates), start=1):
-                    rows_mates.append((slug, fmt, rank, names.get(mate, mate), mate))
+            per_format.append((fmt, entries, pages))
     finally:
         await client.aclose()
         cache.close()
+
+    all_fetched = [
+        (slug, data)
+        for _fmt, entries, pages in per_format
+        for (slug, _key), data in zip(entries, pages)
+    ]
+    enriched_refs = {**refs, "items": _learn_stone_ids(all_fetched, refs["items"], stones)}
+    for fmt, entries, pages in per_format:
+        for (slug, _key), data in zip(entries, pages):
+            rows_rank.append((fmt, ranks[fmt][slug], slug))
+            rows_usage += _usage_rows(slug, fmt, data, enriched_refs, skipped, stones)
+            mates = [m for m in (resolve(d, f) for d, f in data["teammates"]) if m and m != slug]
+            for rank, mate in enumerate(dict.fromkeys(mates), start=1):
+                rows_mates.append((slug, fmt, rank, names.get(mate, mate), mate))
 
     db.executemany("INSERT INTO usage VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows_usage)
     db.executemany("INSERT INTO usage_rank VALUES (?,?,?)", rows_rank)

@@ -101,6 +101,19 @@ def test_renumbered_mega_stones_resolve_through_the_holder():
     assert pu._stone_for("dragonite", "いのちのたま", stones) is None
 
 
+def test_learned_stone_ids_resolve_on_non_mega_holders():
+    """A renumbered Mega Stone held by a non-Mega Pokémon (e.g. Castform
+    holding Meganiumite) resolves once its id is learned from its real holder."""
+    stones = {"meganium": {"": "Meganiumite"}, "garchomp": {"": "Garchompite"}}
+    fetched = [
+        ("castform", {"items": [{"id": 3002, "rate": 21.5, "name": "メガニウムナイト"}]}),
+        ("garchomp", {"items": [{"id": 3002, "rate": 1.0, "name": "メガニウムナイト"}]}),
+        ("meganium", {"items": [{"id": 3002, "rate": 92.0, "name": "メガニウムナイト"}]}),
+    ]
+    learned = pu._learn_stone_ids(fetched, {}, stones)
+    assert learned[3002] == ("Meganiumite", "meganiumite")
+
+
 def test_no_mega_stone_usage_is_dropped(db):
     skipped = db.meta("usage", {})
     assert not skipped.get("skipped_unknown_held_item"), skipped
