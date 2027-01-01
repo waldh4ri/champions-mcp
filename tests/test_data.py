@@ -359,9 +359,22 @@ def test_speed_tiers_use_the_mega_speed_when_that_is_what_is_played(db):
 
 
 def test_analyze_team_flags_mega_threats(db):
-    a = teambuilder.analyze_team(db, [{"species": "Garchomp"}], "vgc")
-    # whichever top threats are mostly played as Megas (the ladder decides
-    # which: Salamence in M-7, Charizard Y in M-8 doubles)
+    # Pick a format where a top-12 threat is predominantly Mega-evolved, and
+    # put non-Mega top threats on the team so that Mega falls within the 8
+    # absent threats returned by analyze_team (in M-9 doubles #1-#8 are
+    # non-Megas while #9+ includes Megas).
+    fmt, team = "vgc", None
+    for cand_fmt, gt in (("vgc", "doubles"), ("bss", "singles")):
+        mega_idx = usage.mega_usage_index(db, gt)
+        top12 = db.usage_ranking(gt, 12)
+        if any(r["slug"] in mega_idx for r in top12):
+            non_megas = [r["battle_name"] for r in top12 if r["slug"] not in mega_idx]
+            fmt = cand_fmt
+            team = [{"species": s} for s in non_megas[:4]] or [{"species": "Sneasler"}]
+            break
+    assert team is not None, "no dominant Mega threat in top 12 of either format"
+
+    a = teambuilder.analyze_team(db, team, fmt)
     megas = [t for t in a["top_meta_threats_not_on_team"] if t.get("faced_as")]
     assert megas, "no top threat flagged as faced in its Mega form"
     for t in megas:
